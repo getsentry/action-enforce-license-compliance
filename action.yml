@@ -76,29 +76,6 @@ runs:
       name: 'Send error to Sentry on `fossa-cli` errors'
       shell: bash
       env:
+        ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
         SENTRY_DSN: https://decbca863c554db095624ede8a83310c@o1.ingest.sentry.io/4505031352713216
-        # Avoid sentry-cli inferring the caller's GITHUB_SHA, which associates
-        # FOSSA failures with releases belonging to the caller's Sentry project.
-        SENTRY_RELEASE: fossa-ci
-      run: |
-        if [[ ${{ steps.analyze.outcome }} == 'failure' ]]; then
-          curl -sL https://sentry.io/get-cli/ | sh
-          # Environment variables will automatically be sent, so we just want some minimal information
-          error_msg=$(cat analyze_logs.txt | grep -zoP '(?<=>>> Relevant errors\n\n    Error\n\n      ).*?(?=\n)' || echo 'unknown error message')
-          sentry-cli send-event -m "analyze: $error_msg" -t repo:$GITHUB_REPOSITORY -e url:$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --logfile analyze_logs.txt
-          exit 0
-        fi
-        if grep -q "The scan has revealed issues. Number of issues found:" test_logs.txt; then
-          echo
-          echo "🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 "
-          echo
-          echo "Eep! It seems that this PR introduces a license violation. Did you add any libraries? Do they use the GPL or some weird license? Am I a confused bot? If you need a hand, cc: @getsentry/dev-infra in a comment. 🙏"
-          echo
-          echo "🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 🛑 "
-          echo "Open-Source Legal Policy: https://www.notion.so/sentry/Open-Source-Legal-Policy-ac4885d265cb4d7898a01c060b061e42#ac4885d265cb4d7898a01c060b061e42"
-          echo "If the license violation is good to ignore, check this document on steps to clear the issue: https://www.notion.so/sentry/How-to-Clear-License-Compliance-Issues-in-FOSSA-0484468727ba46f5be2e4656bae54507"
-          exit 1
-        fi
-        curl -sL https://sentry.io/get-cli/ | sh
-        error_msg=$(cat test_logs.txt | grep -zoP '(?<=>>> Relevant errors\n\n    Error\n\n      ).*?(?=\n)' || echo 'unknown error message')
-        sentry-cli send-event -m "test: $error_msg" -t repo:$GITHUB_REPOSITORY -e url:$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID --logfile test_logs.txt
+      run: '"$GITHUB_ACTION_PATH/report-fossa-failure.sh"'
